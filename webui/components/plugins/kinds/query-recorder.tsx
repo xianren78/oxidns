@@ -4,6 +4,7 @@
  */
 
 "use client";
+import { apiFetch, assertCurrentResponse } from "@/lib/endpoint-session";
 import { reconnectStream } from "@/lib/sse";
 import { useAuthStore } from "@/lib/auth-store";
 
@@ -158,7 +159,12 @@ import {
 
 function QueryRecorderDetail(props: PluginDetailComponentProps) {
   const { t } = useI18n();
-  const [tab, setTab] = useState("config");
+  const tab = useAppStore(
+    (state) => state.queryRecorderTabs[props.plugin.name] ?? "config",
+  );
+  const setTab = (value: string) =>
+    useAppStore.getState().setQueryRecorderTab(props.plugin.name, value);
+
   const [selection, setSelection] = useState(() => presetWindow());
   const [insightsView, setInsightsView] = useState("timeseries");
   const [recordDrilldown, setRecordDrilldown] = useState<{
@@ -510,14 +516,8 @@ function QueryRecordsPanelInner({
     }
   };
 
-  const toggleStream = async () => {
-    if (streaming) {
-      abortRef.current?.abort();
-      abortRef.current = null;
-      setStreaming(false);
-      return;
-    }
-
+  const startStream = useCallback(async () => {
+    if (abortRef.current) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setStreaming(true);
@@ -526,7 +526,7 @@ function QueryRecordsPanelInner({
       await reconnectStream(
         controller.signal,
         async (received) => {
-          const response = await fetch(
+          const response = await apiFetch(
             apiUrl(`/plugins/${encodeURIComponent(tag)}/stream?tail=20`),
             {
               headers: { ...apiHeaders(), Accept: "text/event-stream" },
@@ -553,6 +553,7 @@ function QueryRecordsPanelInner({
           while (!controller.signal.aborted) {
             const { done, value } = await reader.read();
             if (done || controller.signal.aborted) break;
+            assertCurrentResponse(response);
             received();
             buffer += decoder
               .decode(value, { stream: true })
@@ -599,6 +600,26 @@ function QueryRecordsPanelInner({
         setStreaming(false);
       }
     }
+  }, [tag, t]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (useAppStore.getState().queryRecorderLiveTags.includes(tag))
+        void startStream();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
+  }, [tag, startStream]);
+
+  const toggleStream = () => {
+    useAppStore.getState().setQueryRecorderLive(tag, !streaming);
+    if (streaming) {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      setStreaming(false);
+    } else void startStream();
   };
 
   const activeFilterCount = countActiveFilters(appliedFilters);
