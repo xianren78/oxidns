@@ -4,6 +4,7 @@
  */
 
 "use client";
+import { endpointKey } from "@/lib/auth-store";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -228,7 +229,7 @@ const TOPOLOGY_STORAGE_KEY = "oxidns_topo_positions_v2";
 function loadTopologyPositions(): NodePositions {
   try {
     const parsed = JSON.parse(
-      localStorage.getItem(TOPOLOGY_STORAGE_KEY) ?? "null",
+      localStorage.getItem(endpointKey(TOPOLOGY_STORAGE_KEY)) ?? "null",
     ) as NodePositions | null;
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
       ? parsed
@@ -291,7 +292,10 @@ export function TopologyView({
   const handlePositionChange = (key: string, pos: { x: number; y: number }) => {
     setSavedPositions((prev) => {
       const next: NodePositions = { ...prev, [key]: pos };
-      localStorage.setItem(TOPOLOGY_STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(
+        endpointKey(TOPOLOGY_STORAGE_KEY),
+        JSON.stringify(next),
+      );
       return next;
     });
   };
@@ -300,7 +304,7 @@ export function TopologyView({
   // because positions are now content-keyed and shared across root views.
   const resetPositions = () => {
     setSavedPositions({});
-    localStorage.removeItem(TOPOLOGY_STORAGE_KEY);
+    localStorage.removeItem(endpointKey(TOPOLOGY_STORAGE_KEY));
   };
 
   // `onSelect` is recreated each render by the parent page; capture it in a

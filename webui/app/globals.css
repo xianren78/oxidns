@@ -60,6 +60,8 @@
 }
 
 :root {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   /* Keep the console comfortably readable as the available desktop canvas
      grows. Percentages preserve the user's browser font-size preference, and
      CSS viewport breakpoints already account for OS-level display scaling. */

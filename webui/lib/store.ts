@@ -72,7 +72,7 @@ import {
   type ConfigSnapshot,
 } from "./config-history";
 import { WEBUI, tClient } from "./i18n";
-import { useAuthStore } from "./auth-store";
+import { endpointKey, useAuthStore } from "./auth-store";
 import {
   isReservedPluginTag,
   pluginTagValidationMessageKey,
@@ -1565,7 +1565,7 @@ const PINNED_PLUGINS_KEY = "oxidns:pinned-plugins";
 
 function loadPinnedIds(): Set<string> {
   try {
-    const stored = localStorage.getItem(PINNED_PLUGINS_KEY);
+    const stored = localStorage.getItem(endpointKey(PINNED_PLUGINS_KEY));
     return stored ? new Set(JSON.parse(stored) as string[]) : new Set();
   } catch {
     return new Set();
@@ -1574,7 +1574,10 @@ function loadPinnedIds(): Set<string> {
 
 function savePinnedIds(ids: Set<string>): void {
   try {
-    localStorage.setItem(PINNED_PLUGINS_KEY, JSON.stringify([...ids]));
+    localStorage.setItem(
+      endpointKey(PINNED_PLUGINS_KEY),
+      JSON.stringify([...ids]),
+    );
   } catch {}
 }
 

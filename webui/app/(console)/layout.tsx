@@ -30,6 +30,7 @@ import { WEBUI } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { useVisiblePolling } from "@/hooks/use-visible-polling";
 import {
+  DASHBOARD_SYSTEM_POLL_INTERVAL_MS,
   ACTIVE_METRICS_POLL_INTERVAL_MS,
   metricsPollingInterval,
 } from "@/lib/polling-policy";
@@ -94,7 +95,10 @@ export default function ConsoleLayout({
     !isConnected &&
     (!hasAttemptedAutoConnect || (isConnecting && !connectionError));
   const canUseBackendPages =
-    !isAuthHydrated || isConnected || pathname === "/settings";
+    !isAuthHydrated ||
+    isConnected ||
+    pathname === "/settings" ||
+    pathname === "/instances";
 
   useEffect(() => {
     if (isConnected) void loadConfig();
@@ -139,6 +143,13 @@ export default function ConsoleLayout({
     if (isConnected && isOfflineMode) exitOfflineMode();
   }, [isConnected, isOfflineMode, exitOfflineMode]);
 
+  const refreshSystemState = useAppStore((s) => s.refreshSystemState);
+  useVisiblePolling(
+    refreshSystemState,
+    DASHBOARD_SYSTEM_POLL_INTERVAL_MS,
+    isConnected,
+    connectionEpoch,
+  );
   // Metrics are useful on dashboard/plugin surfaces and for the outbound
   // panel in settings. Logs and the config editor do not scrape them.
   useVisiblePolling(

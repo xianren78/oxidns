@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/shell/app-header";
 import { useAppStore } from "@/lib/store";
-import { useAuthStore } from "@/lib/auth-store";
+import { normalizeEndpoint, useAuthStore } from "@/lib/auth-store";
 import {
   useUpdateStore,
   DEFAULT_UPGRADE_CONFIG,
@@ -453,7 +453,7 @@ export default function SettingsPage() {
     return () => window.clearTimeout(timer);
   }, [configModel]);
 
-  const canConnect = backendUrl.trim().length > 0;
+  const canConnect = !!normalizeEndpoint(backendUrl);
   const outboundProfileNames = outboundProfiles
     .map((profile) => profile.name.trim())
     .filter(Boolean);
@@ -470,7 +470,20 @@ export default function SettingsPage() {
       : (system?.version ?? health?.version ?? "-");
 
   const handleSaveConnection = () => {
-    setServerConfig({ ...serverConfig, url: backendUrl.trim() });
+    const url = normalizeEndpoint(backendUrl);
+    if (!url || url === normalizeEndpoint(serverConfig.url)) return false;
+    const state = useAuthStore.getState();
+    const target = state.others.find(
+      (i) => normalizeEndpoint(i.serverConfig.url) === url,
+    );
+    state.switchInstance(
+      target ?? {
+        name: "",
+        rememberLogin: true,
+        serverConfig: { url, requiresAuth: false, username: "", password: "" },
+      },
+    );
+    return true;
   };
 
   const runtimeVersionForCheck = system?.build
@@ -526,9 +539,8 @@ export default function SettingsPage() {
   };
 
   const handleConnect = async () => {
-    const nextConfig = { ...serverConfig, url: backendUrl.trim() };
-    setServerConfig(nextConfig);
-    const ok = await connect(nextConfig);
+    if (handleSaveConnection()) return;
+    const ok = await connect();
     if (ok) await loadConfig();
   };
 
@@ -850,7 +862,7 @@ export default function SettingsPage() {
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={handleSaveConnection}>
+                <Button disabled={!canConnect} onClick={handleSaveConnection}>
                   {t(WEBUI.settings.saveAddress)}
                 </Button>
                 <Button
