@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/shell/app-header";
 import { useAppStore } from "@/lib/store";
-import { normalizeEndpoint, useAuthStore } from "@/lib/auth-store";
+import { getActiveEndpoint, useAuthStore } from "@/lib/auth-store";
 import {
   useUpdateStore,
   DEFAULT_UPGRADE_CONFIG,
@@ -336,9 +336,17 @@ function OutboundRuntimeMetricsPanel({
 }
 
 export default function SettingsPage() {
+  const connectionEpoch = useAuthStore((s) => s.connectionEpoch);
+  return <SettingsContent key={connectionEpoch} />;
+}
+
+function SettingsContent() {
   const { t, formatDateTime } = useI18n();
-  const serverConfig = useAuthStore((s) => s.serverConfig);
-  const setServerConfig = useAuthStore((s) => s.setServerConfig);
+  const activeEndpoint = useAuthStore(getActiveEndpoint);
+  const updateEndpoint = useAuthStore((s) => s.updateEndpoint);
+  const setActiveEndpoint = (config: typeof activeEndpoint) => {
+    if (config) updateEndpoint(config.id, config);
+  };
   const connect = useAuthStore((s) => s.connect);
   const isConnected = useAuthStore((s) => s.isConnected);
   const isConnecting = useAuthStore((s) => s.isConnecting);
@@ -377,7 +385,7 @@ export default function SettingsPage() {
   const isRestarting = useAppStore((s) => s.isRestarting);
   const restartApp = useAppStore((s) => s.restartApp);
 
-  const [backendUrl, setBackendUrl] = useState(serverConfig.url);
+  const [backendUrl, setBackendUrl] = useState(activeEndpoint?.url ?? "");
   const [workerThreads, setWorkerThreads] = useState("");
   const [apiListen, setApiListen] = useState("");
   const [apiSslEnabled, setApiSslEnabled] = useState(false);
@@ -453,7 +461,7 @@ export default function SettingsPage() {
     return () => window.clearTimeout(timer);
   }, [configModel]);
 
-  const canConnect = !!normalizeEndpoint(backendUrl);
+  const canConnect = backendUrl.trim().length > 0;
   const outboundProfileNames = outboundProfiles
     .map((profile) => profile.name.trim())
     .filter(Boolean);
@@ -470,20 +478,22 @@ export default function SettingsPage() {
       : (system?.version ?? health?.version ?? "-");
 
   const handleSaveConnection = () => {
-    const url = normalizeEndpoint(backendUrl);
-    if (!url || url === normalizeEndpoint(serverConfig.url)) return false;
-    const state = useAuthStore.getState();
-    const target = state.others.find(
-      (i) => normalizeEndpoint(i.serverConfig.url) === url,
-    );
-    state.switchInstance(
-      target ?? {
-        name: "",
-        rememberLogin: true,
-        serverConfig: { url, requiresAuth: false, username: "", password: "" },
-      },
-    );
-    return true;
+    if (!activeEndpoint) return false;
+    const url = backendUrl.trim();
+    try {
+      if (url !== activeEndpoint.url)
+        setActiveEndpoint({
+          ...activeEndpoint,
+          url,
+          requiresAuth: false,
+          username: "",
+          password: "",
+        });
+      return true;
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : String(error));
+      return false;
+    }
   };
 
   const runtimeVersionForCheck = system?.build
@@ -539,7 +549,7 @@ export default function SettingsPage() {
   };
 
   const handleConnect = async () => {
-    if (handleSaveConnection()) return;
+    if (!handleSaveConnection()) return;
     const ok = await connect();
     if (ok) await loadConfig();
   };
@@ -695,21 +705,13 @@ export default function SettingsPage() {
       throw error;
     }
 
-    if (enabled && uname.trim()) {
-      setServerConfig({
-        ...serverConfig,
-        requiresAuth: true,
-        username: uname.trim(),
-        password: pwd,
-      });
-    } else {
-      setServerConfig({
-        ...serverConfig,
-        requiresAuth: false,
-        username: "",
-        password: "",
-      });
-    }
+    if (!activeEndpoint) return;
+    const nextEndpoint = {
+      ...activeEndpoint,
+      requiresAuth: enabled,
+      username: enabled ? uname.trim() : "",
+      password: enabled ? pwd : "",
+    };
 
     setApiAuthEnabled(enabled);
     setApiAuthUsername(enabled ? uname : "");
@@ -717,7 +719,7 @@ export default function SettingsPage() {
     setAuthEditMode(null);
     setNewAuthPassword("");
     setConfirmAuthPassword("");
-    await restartApp();
+    await restartApp(nextEndpoint);
   };
 
   const addOutboundProfile = () => {
@@ -862,7 +864,7 @@ export default function SettingsPage() {
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <Button disabled={!canConnect} onClick={handleSaveConnection}>
+                <Button onClick={handleSaveConnection}>
                   {t(WEBUI.settings.saveAddress)}
                 </Button>
                 <Button

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Sidebar,
+  useSidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
@@ -25,7 +26,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useAuthStore } from "@/lib/auth-store";
+import { getActiveEndpoint, useAuthStore } from "@/lib/auth-store";
 import {
   BookOpen,
   GitBranch,
@@ -33,8 +34,8 @@ import {
   LogOut,
   Puzzle,
   ScrollText,
-  Server,
   Settings,
+  Server,
   User,
 } from "lucide-react";
 import { WEBUI } from "@/lib/i18n";
@@ -51,11 +52,7 @@ const navItems = [
     href: "/plugins",
     icon: Puzzle,
   },
-  {
-    titleKey: WEBUI.instances.title,
-    href: "/instances",
-    icon: Server,
-  },
+  { titleKey: WEBUI.endpoints.overview, href: "/instances", icon: Server },
   {
     titleKey: WEBUI.shell.logs,
     href: "/logs",
@@ -70,12 +67,10 @@ const navItems = [
 
 export function AppSidebar() {
   const { t } = useI18n();
+  const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const isConnected = useAuthStore((s) => s.isConnected);
-  const serverConfig = useAuthStore((s) => s.serverConfig);
-  const others = useAuthStore((s) => s.others);
-  const switchInstance = useAuthStore((s) => s.switchInstance);
-  const name = useAuthStore((s) => s.name);
+  const activeEndpoint = useAuthStore(getActiveEndpoint);
   const logout = useAuthStore((s) => s.logout);
 
   return (
@@ -117,39 +112,13 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          {others.length > 0 ? (
-            <select
-              aria-label={t(WEBUI.instances.use)}
-              title={serverConfig.url}
-              className="mb-2 w-full truncate rounded-md border bg-background px-2 py-2 text-sm"
-              value={serverConfig.url}
-              onChange={(event) => {
-                const target = others.find(
-                  (item) => item.serverConfig.url === event.target.value,
-                );
-                if (target) switchInstance(target);
-              }}
-            >
-              <option value={serverConfig.url}>
-                {name || serverConfig.url}
-              </option>
-              {others.map((item) => (
-                <option
-                  key={item.serverConfig.url}
-                  value={item.serverConfig.url}
-                >
-                  {item.name || item.serverConfig.url}
-                </option>
-              ))}
-            </select>
-          ) : null}
           <SidebarGroupLabel>{t(WEBUI.shell.navigation)}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton asChild isActive={pathname === item.href}>
-                    <Link href={item.href}>
+                    <Link href={item.href} onClick={() => setOpenMobile(false)}>
                       <item.icon className="size-4" />
                       <span>{t(item.titleKey)}</span>
                     </Link>
@@ -163,12 +132,12 @@ export function AppSidebar() {
 
       <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
-          {isConnected && serverConfig.requiresAuth && (
+          {isConnected && activeEndpoint?.requiresAuth && (
             <SidebarMenuItem>
               <div className="flex items-center justify-between gap-1 px-2 py-1">
                 <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                   <User className="size-3.5 shrink-0" />
-                  <span className="truncate">{serverConfig.username}</span>
+                  <span className="truncate">{activeEndpoint.username}</span>
                 </span>
                 <Tooltip>
                   <TooltipTrigger asChild>
