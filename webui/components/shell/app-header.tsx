@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { EndpointSwitcher } from "./endpoint-switcher";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
   Breadcrumb,
@@ -22,6 +23,7 @@ import {
   Sun,
   Code2,
   LayoutDashboard,
+  Settings2,
   ArrowUpCircle,
   Languages,
 } from "lucide-react";
@@ -63,13 +65,30 @@ export function AppHeader({ title, breadcrumbs = [] }: AppHeaderProps) {
   const showNavigation = !editorMode;
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-2 sm:gap-3 sm:px-4">
+      <div className="flex min-w-0 items-center gap-1">
+        <EndpointSwitcher />
+        {showNavigation && (
+          <Button asChild variant="ghost" size="sm" className="px-1.5 lg:px-2">
+            <Link
+              href="/instances"
+              title={t(WEBUI.endpoints.manage)}
+              aria-label={t(WEBUI.endpoints.manage)}
+            >
+              <Settings2 className="size-4" />
+              <span className="hidden lg:inline">
+                {t(WEBUI.endpoints.manage)}
+              </span>
+            </Link>
+          </Button>
+        )}
+      </div>
       {showNavigation ? (
         <>
           <div className="flex min-w-0 items-center gap-2.5">
             <SidebarTrigger className="rounded-md text-muted-foreground hover:text-foreground" />
           </div>
-          <Breadcrumb className="min-w-0 flex-1">
+          <Breadcrumb className="hidden min-w-0 flex-1 sm:block">
             <BreadcrumbList className="gap-2 text-[13px]">
               <BreadcrumbItem>
                 <BreadcrumbLink asChild className="text-foreground/70">
