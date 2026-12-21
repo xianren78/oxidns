@@ -4,6 +4,7 @@
  */
 
 "use client";
+import { endpointKey } from "@/lib/auth-store";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
@@ -211,7 +212,7 @@ export function SequenceComposer({
     try {
       return (
         (JSON.parse(
-          localStorage.getItem(positionStorageKey) ?? "null",
+          localStorage.getItem(endpointKey(positionStorageKey)) ?? "null",
         ) as NodePositions | null) ?? {}
       );
     } catch {
@@ -225,14 +226,17 @@ export function SequenceComposer({
   ) => {
     setSavedPositions((prev) => {
       const next = { ...prev, [nodeId]: pos };
-      localStorage.setItem(positionStorageKey, JSON.stringify(next));
+      localStorage.setItem(
+        endpointKey(positionStorageKey),
+        JSON.stringify(next),
+      );
       return next;
     });
   };
 
   const resetPositions = () => {
     setSavedPositions({});
-    localStorage.removeItem(positionStorageKey);
+    localStorage.removeItem(endpointKey(positionStorageKey));
   };
 
   const sequenceTags = useMemo(() => {

@@ -4,6 +4,8 @@
  */
 
 "use client";
+import { reconnectStream } from "@/lib/sse";
+import { useAuthStore } from "@/lib/auth-store";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -521,63 +523,76 @@ function QueryRecordsPanelInner({
     setStreaming(true);
     setError(null);
     try {
-      const response = await fetch(
-        apiUrl(`/plugins/${encodeURIComponent(tag)}/stream?tail=20`),
-        {
-          headers: { ...apiHeaders(), Accept: "text/event-stream" },
-          signal: controller.signal,
-        },
-      );
-      if (!response.ok || !response.body) {
-        throw new Error(
-          t(WEBUI.queryRecorder.streamHttpFailed, { status: response.status }),
-        );
-      }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (!controller.signal.aborted) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder
-          .decode(value, { stream: true })
-          .replace(/\r\n/g, "\n")
-          .replace(/\r/g, "\n");
-        const chunks = buffer.split("\n\n");
-        buffer = chunks.pop() ?? "";
-        for (const chunk of chunks) {
-          const event = parseSseEvent(chunk);
-          if (event.event === "error") {
-            setError(
-              event.data
-                ? parseSseErrorMessage(event.data, t)
-                : t(WEBUI.queryRecorder.streamError),
-            );
-            continue;
-          }
-          if (!event.data) continue;
-          const record = parseStreamRecord(event.data);
-          if (!record) {
-            setError(t(WEBUI.queryRecorder.streamInvalidEvent));
-            continue;
-          }
-          if (!recordMatchesFilters(record, filtersRef.current)) continue;
-          setRecords((current) =>
-            [record, ...current.filter((item) => item.id !== record.id)].slice(
-              0,
-              200,
-            ),
+      await reconnectStream(
+        controller.signal,
+        async (received) => {
+          const response = await fetch(
+            apiUrl(`/plugins/${encodeURIComponent(tag)}/stream?tail=20`),
+            {
+              headers: { ...apiHeaders(), Accept: "text/event-stream" },
+              signal: controller.signal,
+            },
           );
-        }
-      }
-    } catch (err) {
-      if (!controller.signal.aborted) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : t(WEBUI.queryRecorder.streamConnFailed),
-        );
-      }
+          controller.signal.throwIfAborted();
+          if (response.status === 401) {
+            controller.abort();
+            useAuthStore.getState().logout();
+            return;
+          }
+          if (!response.ok || !response.body) {
+            throw new Error(
+              t(WEBUI.queryRecorder.streamHttpFailed, {
+                status: response.status,
+              }),
+            );
+          }
+          setError(null);
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          while (!controller.signal.aborted) {
+            const { done, value } = await reader.read();
+            if (done || controller.signal.aborted) break;
+            received();
+            buffer += decoder
+              .decode(value, { stream: true })
+              .replace(/\r\n/g, "\n")
+              .replace(/\r/g, "\n");
+            const chunks = buffer.split("\n\n");
+            buffer = chunks.pop() ?? "";
+            for (const chunk of chunks) {
+              const event = parseSseEvent(chunk);
+              if (event.event === "error") {
+                setError(
+                  event.data
+                    ? parseSseErrorMessage(event.data, t)
+                    : t(WEBUI.queryRecorder.streamError),
+                );
+                continue;
+              }
+              if (!event.data) continue;
+              const record = parseStreamRecord(event.data);
+              if (!record) {
+                setError(t(WEBUI.queryRecorder.streamInvalidEvent));
+                continue;
+              }
+              if (!recordMatchesFilters(record, filtersRef.current)) continue;
+              setRecords((current) =>
+                [
+                  record,
+                  ...current.filter((item) => item.id !== record.id),
+                ].slice(0, 200),
+              );
+            }
+          }
+        },
+        (err) =>
+          setError(
+            err instanceof Error
+              ? err.message
+              : t(WEBUI.queryRecorder.streamConnFailed),
+          ),
+      );
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;

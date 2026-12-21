@@ -33,6 +33,7 @@ import {
   LogOut,
   Puzzle,
   ScrollText,
+  Server,
   Settings,
   User,
 } from "lucide-react";
@@ -51,6 +52,11 @@ const navItems = [
     icon: Puzzle,
   },
   {
+    titleKey: WEBUI.instances.title,
+    href: "/instances",
+    icon: Server,
+  },
+  {
     titleKey: WEBUI.shell.logs,
     href: "/logs",
     icon: ScrollText,
@@ -67,6 +73,9 @@ export function AppSidebar() {
   const pathname = usePathname();
   const isConnected = useAuthStore((s) => s.isConnected);
   const serverConfig = useAuthStore((s) => s.serverConfig);
+  const others = useAuthStore((s) => s.others);
+  const switchInstance = useAuthStore((s) => s.switchInstance);
+  const name = useAuthStore((s) => s.name);
   const logout = useAuthStore((s) => s.logout);
 
   return (
@@ -108,6 +117,32 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
+          {others.length > 0 ? (
+            <select
+              aria-label={t(WEBUI.instances.use)}
+              title={serverConfig.url}
+              className="mb-2 w-full truncate rounded-md border bg-background px-2 py-2 text-sm"
+              value={serverConfig.url}
+              onChange={(event) => {
+                const target = others.find(
+                  (item) => item.serverConfig.url === event.target.value,
+                );
+                if (target) switchInstance(target);
+              }}
+            >
+              <option value={serverConfig.url}>
+                {name || serverConfig.url}
+              </option>
+              {others.map((item) => (
+                <option
+                  key={item.serverConfig.url}
+                  value={item.serverConfig.url}
+                >
+                  {item.name || item.serverConfig.url}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <SidebarGroupLabel>{t(WEBUI.shell.navigation)}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

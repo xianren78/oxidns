@@ -4,6 +4,19 @@
  */
 
 export const WEBUI = {
+  instances: {
+    title: "webui.instances.title",
+    add: "webui.instances.add",
+    edit: "webui.instances.edit",
+    name: "webui.instances.name",
+    use: "webui.instances.use",
+    test: "webui.instances.test",
+    active: "webui.instances.active",
+    invalid: "webui.instances.invalid",
+    remove: "webui.instances.remove",
+    auth: "webui.instances.auth",
+    testing: "webui.instances.testing",
+  },
   metadata: {
     title: "webui.metadata.title",
     description: "webui.metadata.description",

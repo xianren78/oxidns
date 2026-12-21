@@ -16,12 +16,9 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { WEBUI } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
-import { useAuthStore } from "@/lib/auth-store";
+import { endpointKey, useAuthStore } from "@/lib/auth-store";
 import { useVisiblePolling } from "@/hooks/use-visible-polling";
-import {
-  DASHBOARD_HEALTH_POLL_INTERVAL_MS,
-  DASHBOARD_SYSTEM_POLL_INTERVAL_MS,
-} from "@/lib/polling-policy";
+import { DASHBOARD_HEALTH_POLL_INTERVAL_MS } from "@/lib/polling-policy";
 
 // Dashboard card order is a frontend-only preference: it lives in
 // localStorage and never touches the config file (unlike the plugin center,
@@ -30,7 +27,7 @@ const DASHBOARD_ORDER_KEY = "oxidns:dashboard-order";
 
 function loadDashboardOrder(): string[] {
   try {
-    const stored = localStorage.getItem(DASHBOARD_ORDER_KEY);
+    const stored = localStorage.getItem(endpointKey(DASHBOARD_ORDER_KEY));
     return stored ? (JSON.parse(stored) as string[]) : [];
   } catch {
     return [];
@@ -39,7 +36,7 @@ function loadDashboardOrder(): string[] {
 
 function saveDashboardOrder(ids: string[]): void {
   try {
-    localStorage.setItem(DASHBOARD_ORDER_KEY, JSON.stringify(ids));
+    localStorage.setItem(endpointKey(DASHBOARD_ORDER_KEY), JSON.stringify(ids));
   } catch {}
 }
 
@@ -61,7 +58,7 @@ export default function DashboardPage() {
   const { t } = useI18n();
   const plugins = useAppStore((s) => s.plugins);
   const refreshHealthState = useAppStore((s) => s.refreshHealthState);
-  const refreshSystemState = useAppStore((s) => s.refreshSystemState);
+
   const isConnected = useAuthStore((s) => s.isConnected);
   const connectionEpoch = useAuthStore((s) => s.connectionEpoch);
   // Hydrate from localStorage lazily. On the server this is []; the first
@@ -72,12 +69,6 @@ export default function DashboardPage() {
     typeof window === "undefined" ? [] : loadDashboardOrder(),
   );
 
-  useVisiblePolling(
-    refreshSystemState,
-    DASHBOARD_SYSTEM_POLL_INTERVAL_MS,
-    isConnected,
-    connectionEpoch,
-  );
   useVisiblePolling(
     refreshHealthState,
     DASHBOARD_HEALTH_POLL_INTERVAL_MS,

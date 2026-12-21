@@ -4,6 +4,19 @@
  */
 
 export const zhCNWebui = {
+  instances: {
+    title: "实例概览",
+    add: "添加实例",
+    edit: "编辑实例",
+    name: "实例名称",
+    use: "切换",
+    test: "测试连接",
+    active: "当前实例",
+    invalid: "请输入有效且不重复的 API 地址",
+    remove: "确认删除此实例？",
+    auth: "需要认证",
+    testing: "测试中…",
+  },
   metadata: {
     title: "OxiDNS - 控制台",
     description: "OxiDNS 可编排 DNS 系统管理控制台",

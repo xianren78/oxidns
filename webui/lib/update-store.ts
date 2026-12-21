@@ -21,7 +21,7 @@ import {
   type ProcessInstanceBaseline,
 } from "./process-instance";
 import { useAppStore } from "./store";
-import { useAuthStore } from "./auth-store";
+import { endpointKey, useAuthStore } from "./auth-store";
 import {
   isAutomaticUpdateCheckDue,
   updateCheckOptionsFingerprint,
@@ -105,7 +105,7 @@ interface UpdateState {
 
 function loadUpgradeConfig(): UpgradeConfig {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(endpointKey(STORAGE_KEY));
     if (stored) {
       const parsed = JSON.parse(stored) as Partial<UpgradeConfig>;
       const persistGithubToken = parsed.persistGithubToken === true;
@@ -129,7 +129,7 @@ function saveUpgradeConfig(config: UpgradeConfig): void {
   try {
     // Persist the token only after explicit user opt-in.
     localStorage.setItem(
-      STORAGE_KEY,
+      endpointKey(STORAGE_KEY),
       JSON.stringify(pickPersistedUpgradeConfig(config)),
     );
   } catch {
@@ -166,7 +166,7 @@ function pickPersistedUpgradeConfig(
 
 function loadPersistedUpdateCheck(): PersistedUpdateCheck | null {
   try {
-    const stored = localStorage.getItem(UPDATE_CHECK_STORAGE_KEY);
+    const stored = localStorage.getItem(endpointKey(UPDATE_CHECK_STORAGE_KEY));
     if (!stored) return null;
     const parsed = JSON.parse(stored) as Partial<PersistedUpdateCheck>;
     if (
@@ -190,7 +190,10 @@ function loadPersistedUpdateCheck(): PersistedUpdateCheck | null {
 
 function savePersistedUpdateCheck(check: PersistedUpdateCheck): void {
   try {
-    localStorage.setItem(UPDATE_CHECK_STORAGE_KEY, JSON.stringify(check));
+    localStorage.setItem(
+      endpointKey(UPDATE_CHECK_STORAGE_KEY),
+      JSON.stringify(check),
+    );
   } catch {
     // ignore
   }

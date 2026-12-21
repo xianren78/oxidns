@@ -1055,6 +1055,7 @@ export async function streamLogs(
   params: { level?: string; tail?: number },
   onEntry: (entry: LogEntry) => void,
   signal: AbortSignal,
+  onOpen?: () => void,
 ): Promise<void> {
   const query = new URLSearchParams();
   if (params.level) query.set("level", params.level);
@@ -1065,6 +1066,7 @@ export async function streamLogs(
     headers: { ...apiHeaders(), Accept: "text/event-stream" },
     signal,
   });
+  signal.throwIfAborted();
   if (response.status === 401) {
     useAuthStore.getState().logout();
     throw new Error(tClient(WEBUI.storeErrors.loginExpired));
@@ -1072,6 +1074,7 @@ export async function streamLogs(
   if (!response.ok || !response.body) {
     throw new Error(`HTTP ${response.status}`);
   }
+  onOpen?.();
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
@@ -1079,7 +1082,7 @@ export async function streamLogs(
     const { done, value } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
-    const blocks = buf.split("\n\n");
+    const blocks = buf.split(/\r?\n\r?\n/);
     buf = blocks.pop() ?? "";
     for (const block of blocks) {
       if (!block.trim()) continue;

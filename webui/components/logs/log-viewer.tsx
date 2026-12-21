@@ -4,6 +4,8 @@
  */
 
 "use client";
+import { reconnectStream } from "@/lib/sse";
+import { endpointKey, useAuthStore } from "@/lib/auth-store";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -97,7 +99,7 @@ function loadLogDisplaySettings(): LogDisplaySettings {
   if (typeof window === "undefined") return DEFAULT_LOG_DISPLAY_SETTINGS;
   try {
     const parsed = JSON.parse(
-      localStorage.getItem(LOG_DISPLAY_STORAGE_KEY) ?? "null",
+      localStorage.getItem(endpointKey(LOG_DISPLAY_STORAGE_KEY)) ?? "null",
     ) as Partial<LogDisplaySettings> | null;
     return {
       timeFormat:
@@ -225,7 +227,7 @@ export function LogViewer() {
   useEffect(() => {
     try {
       localStorage.setItem(
-        LOG_DISPLAY_STORAGE_KEY,
+        endpointKey(LOG_DISPLAY_STORAGE_KEY),
         JSON.stringify(displaySettings),
       );
     } catch {
@@ -245,49 +247,43 @@ export function LogViewer() {
     }
   }, [entries, paused]);
 
-  // connect SSE stream; reconnect with exponential backoff on disconnect
+  const epoch = useAuthStore((s) => s.connectionEpoch);
   useEffect(() => {
-    let mounted = true;
     const controller = new AbortController();
-    let retryDelay = 1500;
-
-    const run = async () => {
-      while (mounted && !controller.signal.aborted) {
-        try {
-          setConnected(true);
-          await streamLogs(
-            {
-              level: levelFilter !== "all" ? levelFilter : undefined,
-              tail: 200,
-            },
-            (entry) => {
-              if (pausedRef.current) {
-                pendingRef.current.push(entry);
-                setBacklog((b) => b + 1);
-              } else {
-                setEntries((prev) => {
-                  const next = [...prev, entry];
-                  return next.length > MAX_ENTRIES
-                    ? next.slice(-MAX_ENTRIES)
-                    : next;
-                });
-              }
-            },
-            controller.signal,
-          );
-        } catch {
-          if (controller.signal.aborted) break;
-        }
-        if (!mounted || controller.signal.aborted) break;
-        setConnected(false);
-        await new Promise<void>((resolve) => setTimeout(resolve, retryDelay));
-        retryDelay = Math.min(retryDelay * 2, 30_000);
-      }
-    };
-
-    run();
+    let tail = 200;
+    void reconnectStream(
+      controller.signal,
+      async (received) => {
+        await streamLogs(
+          {
+            level: levelFilter !== "all" ? levelFilter : undefined,
+            tail,
+          },
+          (entry) => {
+            if (controller.signal.aborted) return;
+            received();
+            if (pausedRef.current) {
+              pendingRef.current.push(entry);
+              setBacklog((b) => b + 1);
+            } else {
+              setEntries((prev) => {
+                const next = [...prev, entry];
+                return next.length > MAX_ENTRIES
+                  ? next.slice(-MAX_ENTRIES)
+                  : next;
+              });
+            }
+          },
+          controller.signal,
+          () => {
+            tail = 0;
+            setConnected(true);
+          },
+        );
+      },
+      () => setConnected(false),
+    );
     return () => {
-      mounted = false;
       controller.abort();
       setConnected(false);
       // clear stale entries so the next stream's tail doesn't produce duplicate keys
@@ -295,7 +291,7 @@ export function LogViewer() {
       pendingRef.current = [];
       setBacklog(0);
     };
-  }, [levelFilter]);
+  }, [levelFilter, epoch]);
 
   const togglePause = useCallback(() => {
     setPaused((prev) => {

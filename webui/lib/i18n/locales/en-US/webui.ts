@@ -7,6 +7,19 @@ import { zhCNWebui } from "../zh-CN/webui";
 import type { LocaleResourceShape } from "../../types";
 
 export const enUSWebui = {
+  instances: {
+    title: "Instances",
+    add: "Add instance",
+    edit: "Edit instance",
+    name: "Instance name",
+    use: "Switch",
+    test: "Test connection",
+    active: "Active",
+    invalid: "Enter a valid, unique API URL",
+    remove: "Delete this instance?",
+    auth: "Requires authentication",
+    testing: "Testing…",
+  },
   metadata: {
     title: "OxiDNS - Console",
     description: "Management console for the programmable OxiDNS DNS system",
