@@ -93,44 +93,12 @@ jobs:
             upx_kind: linux
 
           - os: ubuntu-latest
-            target: i686-unknown-linux-musl
-            exe: oxidns
-            archive_ext: tar.gz
-            build_tool: cross
-            make_deb: false
-            upx_kind: linux
-
-          - os: ubuntu-latest
-            target: arm-unknown-linux-musleabihf
-            exe: oxidns
-            archive_ext: tar.gz
-            build_tool: cross
-            make_deb: false
-            upx_kind: linux
-
-          - os: ubuntu-latest
             target: armv7-unknown-linux-musleabihf
             exe: oxidns
             archive_ext: tar.gz
             build_tool: cross
             make_deb: false
             upx_kind: linux
-
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            exe: oxidns
-            archive_ext: tar.gz
-            build_tool: cargo
-            make_deb: false
-            upx_kind: none
-
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            exe: oxidns
-            archive_ext: tar.gz
-            build_tool: cargo
-            make_deb: false
-            upx_kind: none
 
           - os: ubuntu-latest
             target: x86_64-unknown-freebsd
@@ -240,7 +208,7 @@ jobs:
         continue-on-error: true
         uses: crazy-max/ghaction-upx@v4
         with:
-          version: v5.0.2
+          version: v5.3.1
           files: |
             target/${{ matrix.target }}/release/${{ matrix.exe }}
           args: -q --best --lzma
@@ -250,7 +218,7 @@ jobs:
         continue-on-error: true
         uses: crazy-max/ghaction-upx@v4
         with:
-          version: v5.0.2
+          version: v5.3.1
           files: |
             target/${{ matrix.target }}/release/${{ matrix.exe }}
           args: -q --best --lzma
